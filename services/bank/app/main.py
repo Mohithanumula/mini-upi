@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app.db import Base, engine, get_db
-from app.schemas import AccountCreate, AccountOut
+from app.schemas import AccountCreate, AccountOut, TransactionOut, TransferCreate
 
 
 @asynccontextmanager
@@ -65,3 +65,46 @@ def get_account(vpa: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Account not found")
 
     return account
+
+
+@app.post("/transfers", response_model=TransactionOut, status_code=201)
+def create_transfer(data: TransferCreate, db: Session = Depends(get_db)):
+    # 1. Can't pay yourself
+    if data.payer_vpa == data.payee_vpa:
+        raise HTTPException(status_code=400, detail="Cannot pay yourself")
+
+    # 2. Find both accounts and LOCK them 🔒
+    payer = db.scalar(
+        select(models.Account)
+        .where(models.Account.vpa == data.payer_vpa)
+        .with_for_update()
+    )
+    payee = db.scalar(
+        select(models.Account)
+        .where(models.Account.vpa == data.payee_vpa)
+        .with_for_update()
+    )
+    if payer is None or payee is None:
+        raise HTTPException(status_code=404, detail="Account not found")
+
+    # 3. Enough money?
+    if payer.balance_cents < data.amount_cents:
+        raise HTTPException(status_code=400, detail="Insufficient funds")
+
+    # 4. Move the money
+    payer.balance_cents -= data.amount_cents
+    payee.balance_cents += data.amount_cents
+
+    # 5. Write the receipt 🧾
+    txn = models.Transaction(
+        payer_vpa=data.payer_vpa,
+        payee_vpa=data.payee_vpa,
+        amount_cents=data.amount_cents,
+        status="SUCCESS",
+    )
+    db.add(txn)
+
+    # 6. Save EVERYTHING together (all or nothing 🤝)
+    db.commit()
+    db.refresh(txn)
+    return txn

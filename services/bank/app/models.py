@@ -20,3 +20,20 @@ class Account(Base):
     __table_args__ = (
         CheckConstraint("balance_cents >= 0", name="balance_not_negative"),
     )
+
+
+class Transaction(Base):
+    __tablename__ = "transactions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    payer_vpa: Mapped[str] = mapped_column(String(100), index=True)
+    payee_vpa: Mapped[str] = mapped_column(String(100), index=True)
+    amount_cents: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint("amount_cents > 0", name="amount_positive"),
+    )
