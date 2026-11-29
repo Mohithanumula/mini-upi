@@ -54,3 +54,14 @@ def create_account(data: AccountCreate, db: Session = Depends(get_db)):
     db.refresh(account)
 
     return account
+
+
+@app.get("/accounts/{vpa}", response_model=AccountOut)
+def get_account(vpa: str, db: Session = Depends(get_db)):
+    account = db.scalar(select(models.Account).where(
+        models.Account.vpa == vpa))
+
+    if not account:
+        raise HTTPException(status_code=404, detail="Account not found")
+
+    return account
