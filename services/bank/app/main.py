@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException
-from sqlalchemy import select, text
+from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
 
 from app import models
@@ -108,3 +108,19 @@ def create_transfer(data: TransferCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(txn)
     return txn
+
+
+@app.get("/accounts/{vpa}/transactions", response_model=list[TransactionOut])
+def get_transactions(vpa: str, db: Session = Depends(get_db)):
+    account = db.scalar(select(models.Account).where(
+        models.Account.vpa == vpa))
+    if not account:
+        raise HTTPException(status_code=404, detail="Account not found")
+
+    transactions = db.scalars(
+        select(models.Transaction)
+        .where(or_(models.Transaction.payer_vpa == vpa, models.Transaction.payee_vpa == vpa))
+        .order_by(models.Transaction.created_at.desc())
+    ).all()
+
+    return transactions
