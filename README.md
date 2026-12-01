@@ -9,17 +9,17 @@ and simulated banks, with an LLM payment assistant and a RAG help centre.
 Python · FastAPI · PostgreSQL · pgvector · LLMs · RAG · Docker · Kubernetes · Terraform · GitHub Actions · AWS · Linux · React
 
 ## Run locally
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r services/bank/requirements.txt
-cd services/bank
-uvicorn app.main:app --reload
+
+Requires Docker Desktop.
+
+cp .env.example .env
+docker compose up --build
 
 Then open http://127.0.0.1:8000/docs
 
 ## Roadmap
 - [x] Project setup + first API endpoint
-- [ ] Accounts, balances & ledger (PostgreSQL)
+- [x] Accounts, balances & ledger (PostgreSQL)
 - [ ] Payment switch + two bank services
 - [ ] Idempotency & automatic reversals
 - [ ] Web app (React)
