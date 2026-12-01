@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app import models
 from app.db import Base, engine, get_db
 from app.schemas import AccountCreate, AccountOut, TransactionOut, TransferCreate
+from app.schemas import AccountCreate, AccountOut, MoneyMovement, TransactionOut, TransferCreate
 
 
 @asynccontextmanager
@@ -128,3 +129,56 @@ def get_transactions(vpa: str, db: Session = Depends(get_db)):
     ).all()
 
     return transactions
+
+
+@app.post("/internal/debit", response_model=TransactionOut, status_code=201)
+def debit(data: MoneyMovement, db: Session = Depends(get_db)):
+    """Take money OUT of an account at this bank (called by the switch)."""
+    account = db.scalar(
+        select(models.Account)
+        .where(models.Account.vpa == data.vpa)
+        .with_for_update()
+    )
+    if account is None:
+        raise HTTPException(status_code=404, detail="Account not found")
+
+    if account.balance_cents < data.amount_cents:
+        raise HTTPException(status_code=400, detail="Insufficient funds")
+
+    account.balance_cents -= data.amount_cents
+
+    txn = models.Transaction(
+        payer_vpa=data.vpa,
+        payee_vpa=data.counterparty_vpa,
+        amount_cents=data.amount_cents,
+        status="DEBITED",
+    )
+    db.add(txn)
+    db.commit()
+    db.refresh(txn)
+    return txn
+
+
+@app.post("/internal/credit", response_model=TransactionOut, status_code=201)
+def credit(data: MoneyMovement, db: Session = Depends(get_db)):
+    """Put money INTO an account at this bank (called by the switch)."""
+    account = db.scalar(
+        select(models.Account)
+        .where(models.Account.vpa == data.vpa)
+        .with_for_update()
+    )
+    if account is None:
+        raise HTTPException(status_code=404, detail="Account not found")
+
+    account.balance_cents += data.amount_cents
+
+    txn = models.Transaction(
+        payer_vpa=data.counterparty_vpa,
+        payee_vpa=data.vpa,
+        amount_cents=data.amount_cents,
+        status="CREDITED",
+    )
+    db.add(txn)
+    db.commit()
+    db.refresh(txn)
+    return txn

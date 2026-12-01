@@ -35,3 +35,10 @@ class TransactionOut(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class MoneyMovement(BaseModel):
+    """A debit or credit request from the switch."""
+    vpa: str = Field(pattern=r"^[a-z0-9.]+@bank[AB]$")
+    counterparty_vpa: str = Field(pattern=r"^[a-z0-9.]+@bank[AB]$")
+    amount_cents: int = Field(gt=0)
