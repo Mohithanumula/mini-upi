@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-
+from app.config import settings
 from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
@@ -42,6 +42,10 @@ def create_account(data: AccountCreate, db: Session = Depends(get_db)):
 
     if existing:
         raise HTTPException(status_code=409, detail="VPA already exists")
+
+    if data.vpa.split("@")[1] != settings.bank_code:
+        raise HTTPException(
+            status_code=400, detail="VPA must belong to this bank")
 
     account = models.Account(
         vpa=data.vpa,
