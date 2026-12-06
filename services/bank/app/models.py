@@ -30,6 +30,8 @@ class Transaction(Base):
     payee_vpa: Mapped[str] = mapped_column(String(100), index=True)
     amount_cents: Mapped[int] = mapped_column(BigInteger)
     status: Mapped[str] = mapped_column(String(20))
+    reference: Mapped[str | None] = mapped_column(
+        String(100), index=True, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

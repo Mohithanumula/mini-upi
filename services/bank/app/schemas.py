@@ -32,6 +32,7 @@ class TransactionOut(BaseModel):
     payee_vpa: str
     amount_cents: int
     status: str
+    reference: str | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -42,3 +43,4 @@ class MoneyMovement(BaseModel):
     vpa: str = Field(pattern=r"^[a-z0-9.]+@bank[AB]$")
     counterparty_vpa: str = Field(pattern=r"^[a-z0-9.]+@bank[AB]$")
     amount_cents: int = Field(gt=0)
+    reference: str | None = None

@@ -70,9 +70,7 @@ def make_payment(
     idempotency_key: str = Header(),
     db: Session = Depends(get_db),
 ):
-    # 0. Have we seen this key before? → return the original result
-    # TODO: look up a models.Payment where idempotency_key matches
-    #       (the same select/where pattern you've written many times!)
+
     existing = db.scalar(
         select(models.Payment).where(
             models.Payment.idempotency_key == idempotency_key
@@ -108,16 +106,20 @@ def make_payment(
         "vpa": data.payer_vpa,
         "counterparty_vpa": data.payee_vpa,
         "amount_cents": data.amount_cents,
+        "reference": idempotency_key,
+
     }
     credit_body = {
         "vpa": data.payee_vpa,
         "counterparty_vpa": data.payer_vpa,
         "amount_cents": data.amount_cents,
+        "reference": idempotency_key,
     }
     refund_body = {
         "vpa": data.payer_vpa,
         "counterparty_vpa": data.payee_vpa,
         "amount_cents": data.amount_cents,
+        "reference": idempotency_key,
     }
 
     # 2. DEBIT the payer

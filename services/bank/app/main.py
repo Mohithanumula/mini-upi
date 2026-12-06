@@ -134,6 +134,15 @@ def get_transactions(vpa: str, db: Session = Depends(get_db)):
 @app.post("/internal/debit", response_model=TransactionOut, status_code=201)
 def debit(data: MoneyMovement, db: Session = Depends(get_db)):
     """Take money OUT of an account at this bank (called by the switch)."""
+    # Already done this payment? Return the same receipt and don't debit again
+    if data.reference:
+        done = db.scalar(
+            select(models.Transaction).where(
+                models.Transaction.reference == data.reference,                models.Transaction.status == "DEBITED",
+            )
+        )
+        if done:
+            return done
     account = db.scalar(
         select(models.Account)
         .where(models.Account.vpa == data.vpa)
@@ -152,6 +161,7 @@ def debit(data: MoneyMovement, db: Session = Depends(get_db)):
         payee_vpa=data.counterparty_vpa,
         amount_cents=data.amount_cents,
         status="DEBITED",
+        reference=data.reference,
     )
     db.add(txn)
     db.commit()
@@ -162,6 +172,17 @@ def debit(data: MoneyMovement, db: Session = Depends(get_db)):
 @app.post("/internal/credit", response_model=TransactionOut, status_code=201)
 def credit(data: MoneyMovement, db: Session = Depends(get_db)):
     """Put money INTO an account at this bank (called by the switch)."""
+    # Already done this payment? Return the same receipt and don't credit again
+    if data.reference:
+        done = db.scalar(
+            select(models.Transaction).where(
+                models.Transaction.reference == data.reference,
+                models.Transaction.status == "CREDITED",
+            )
+        )
+        if done:
+            return done
+
     account = db.scalar(
         select(models.Account)
         .where(models.Account.vpa == data.vpa)
@@ -177,6 +198,7 @@ def credit(data: MoneyMovement, db: Session = Depends(get_db)):
         payee_vpa=data.vpa,
         amount_cents=data.amount_cents,
         status="CREDITED",
+        reference=data.reference,
     )
     db.add(txn)
     db.commit()
