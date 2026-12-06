@@ -204,3 +204,15 @@ def credit(data: MoneyMovement, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(txn)
     return txn
+
+
+@app.get("/internal/transactions/{reference}", response_model=list[TransactionOut])
+def get_by_reference(reference: str, db: Session = Depends(get_db)):
+    """All receipts at this bank for one payment reference (used by the switch)."""
+    transactions = db.scalars(
+        select(models.Transaction)
+        .where(models.Transaction.reference == reference)
+        .order_by(models.Transaction.created_at.desc())
+    ).all()
+
+    return transactions
