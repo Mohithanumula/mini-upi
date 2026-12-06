@@ -1,9 +1,25 @@
-import httpx
-from fastapi import FastAPI, HTTPException
+from contextlib import asynccontextmanager
 
+import httpx
+from fastapi import Depends, FastAPI, Header, HTTPException
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app import models  # noqa: F401
 from app.config import settings
+from app.db import Base, engine, get_db
 from app.schemas import PaymentRequest
-app = FastAPI(title="Mini-UPI Switch")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    yield
+
+
+app = FastAPI(title="Mini-UPI Switch", lifespan=lifespan)
+
 
 # The switch's "phone book": bank code → bank address
 BANKS = {
@@ -37,66 +53,108 @@ def resolve(vpa: str):
     return {"vpa": vpa, "bank_url": resolve_bank_url(vpa)}
 
 
+def payment_result(payment: models.Payment) -> dict:
+    """The reply we send back for a payment."""
+    return {
+        "id": payment.id,
+        "status": payment.status,
+        "payer_vpa": payment.payer_vpa,
+        "payee_vpa": payment.payee_vpa,
+        "amount_cents": payment.amount_cents,
+    }
+
+
 @app.post("/payments")
-def make_payment(data: PaymentRequest):
+def make_payment(
+    data: PaymentRequest,
+    idempotency_key: str = Header(),
+    db: Session = Depends(get_db),
+):
+    # 0. Have we seen this key before? → return the original result
+    # TODO: look up a models.Payment where idempotency_key matches
+    #       (the same select/where pattern you've written many times!)
+    existing = db.scalar(
+        select(models.Payment).where(
+            models.Payment.idempotency_key == idempotency_key
+        )
+    )
+    if existing:
+        return payment_result(existing)
+
     if data.payer_vpa == data.payee_vpa:
         raise HTTPException(status_code=400, detail="Cannot pay yourself")
 
-    # 1. Work out which banks are involved
     payer_bank = resolve_bank_url(data.payer_vpa)
     payee_bank = resolve_bank_url(data.payee_vpa)
 
-    # 2. DEBIT the payer at their bank
-    debit = httpx.post(
-        f"{payer_bank}/internal/debit",
-        json={
-            "vpa": data.payer_vpa,
-            "counterparty_vpa": data.payee_vpa,
-            "amount_cents": data.amount_cents,
-        },
-        timeout=5,
+    # 1. Remember this payment BEFORE moving any money
+    payment = models.Payment(
+        idempotency_key=idempotency_key,
+        payer_vpa=data.payer_vpa,
+        payee_vpa=data.payee_vpa,
+        amount_cents=data.amount_cents,
+        status="PENDING",
     )
+    db.add(payment)
+    try:
+        db.commit()
+    except IntegrityError:
+        # The same key arrived at the exact same moment → the database blocked it
+        db.rollback()
+        raise HTTPException(
+            status_code=409, detail="Payment already in progress")
+
+    debit_body = {
+        "vpa": data.payer_vpa,
+        "counterparty_vpa": data.payee_vpa,
+        "amount_cents": data.amount_cents,
+    }
+    credit_body = {
+        "vpa": data.payee_vpa,
+        "counterparty_vpa": data.payer_vpa,
+        "amount_cents": data.amount_cents,
+    }
+    refund_body = {
+        "vpa": data.payer_vpa,
+        "counterparty_vpa": data.payee_vpa,
+        "amount_cents": data.amount_cents,
+    }
+
+    # 2. DEBIT the payer
+    try:
+        debit = httpx.post(f"{payer_bank}/internal/debit",
+                           json=debit_body, timeout=5)
+    except httpx.RequestError:
+        payment.status = "FAILED"
+        db.commit()
+        raise HTTPException(status_code=503, detail="Payer bank unavailable")
+
     if debit.status_code != 201:
-        # Pass the bank's error on (e.g. "Insufficient funds")
+        payment.status = "FAILED"
+        db.commit()
         raise HTTPException(status_code=debit.status_code,
                             detail=debit.json()["detail"])
 
-    # 3. CREDIT the payee at their bank
+    # 3. CREDIT the payee
     try:
-        credit = httpx.post(
-            f"{payee_bank}/internal/credit",
-            json={
-                "vpa": data.payee_vpa,
-                "counterparty_vpa": data.payer_vpa,
-                "amount_cents": data.amount_cents,
-            },
-            timeout=5,
-        )
+        credit = httpx.post(f"{payee_bank}/internal/credit",
+                            json=credit_body, timeout=5)
         credit_ok = credit.status_code == 201
     except httpx.RequestError:
-        credit_ok = False  # Bank B didn't answer at all
+        credit_ok = False
 
     if not credit_ok:
-        # 3b. REVERSAL: give the money back to the payer ↩️
-
-        httpx.post(
-            f"{payer_bank}/internal/credit",
-            json={
-                "vpa": data.payer_vpa,
-                "counterparty_vpa": data.payee_vpa,
-                "amount_cents": data.amount_cents,
-            },
-            timeout=5,
-        )
-
+        # 3b. REVERSAL ↩️
+        httpx.post(f"{payer_bank}/internal/credit",
+                   json=refund_body, timeout=5)
+        payment.status = "REVERSED"
+        db.commit()
         raise HTTPException(
             status_code=502,
             detail="Payee bank unavailable. Payment reversed, money returned.",
         )
-    # 4. Done!
-    return {
-        "status": "SUCCESS",
-        "payer_vpa": data.payer_vpa,
-        "payee_vpa": data.payee_vpa,
-        "amount_cents": data.amount_cents,
-    }
+
+    # 4. Success!
+    payment.status = "SUCCESS"
+    db.commit()
+    return payment_result(payment)

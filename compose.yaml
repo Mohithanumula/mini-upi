@@ -40,13 +40,18 @@ services:
   switch:
     build: ./services/switch
     environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/switch
       BANK_A_URL: http://bank-a:8000
       BANK_B_URL: http://bank-b:8000
     ports:
       - "8001:8000"
     depends_on:
-      - bank-a
-      - bank-b
+      db:
+        condition: service_healthy
+      bank-a:
+        condition: service_started
+      bank-b:
+        condition: service_started
 
 volumes:
   mini-upi-data:
