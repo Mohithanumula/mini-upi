@@ -62,22 +62,37 @@ def make_payment(data: PaymentRequest):
                             detail=debit.json()["detail"])
 
     # 3. CREDIT the payee at their bank
+    try:
+        credit = httpx.post(
+            f"{payee_bank}/internal/credit",
+            json={
+                "vpa": data.payee_vpa,
+                "counterparty_vpa": data.payer_vpa,
+                "amount_cents": data.amount_cents,
+            },
+            timeout=5,
+        )
+        credit_ok = credit.status_code == 201
+    except httpx.RequestError:
+        credit_ok = False  # Bank B didn't answer at all
 
-    credit = httpx.post(
-        f"{payee_bank}/internal/credit",
-        json={
-            "vpa": data.payee_vpa,
-            "counterparty_vpa": data.payer_vpa,
-            "amount_cents": data.amount_cents,
-        },
-        timeout=5,
-    )
+    if not credit_ok:
+        # 3b. REVERSAL: give the money back to the payer ↩️
 
-    if credit.status_code != 201:
-        # ⚠️ PROBLEM: the payer was already debited, but the payee got nothing!
-        # We'll fix this properly in Step 21 (reversal). For now, just report it.
-        raise HTTPException(status_code=502, detail="Payee bank failed")
+        httpx.post(
+            f"{payer_bank}/internal/credit",
+            json={
+                "vpa": data.payer_vpa,
+                "counterparty_vpa": data.payee_vpa,
+                "amount_cents": data.amount_cents,
+            },
+            timeout=5,
+        )
 
+        raise HTTPException(
+            status_code=502,
+            detail="Payee bank unavailable. Payment reversed, money returned.",
+        )
     # 4. Done!
     return {
         "status": "SUCCESS",
