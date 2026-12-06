@@ -10,20 +10,43 @@ services:
     volumes:
       - mini-upi-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
       interval: 5s
       timeout: 3s
       retries: 10
 
-  bank:
+  bank-a:
     build: ./services/bank
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      BANK_CODE: bankA
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/bank_a
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
+
+  bank-b:
+    build: ./services/bank
+    environment:
+      BANK_CODE: bankB
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/bank_b
+    ports:
+      - "8002:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  switch:
+    build: ./services/switch
+    environment:
+      BANK_A_URL: http://bank-a:8000
+      BANK_B_URL: http://bank-b:8000
+    ports:
+      - "8001:8000"
+    depends_on:
+      - bank-a
+      - bank-b
 
 volumes:
   mini-upi-data:

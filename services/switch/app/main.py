@@ -1,7 +1,8 @@
+import httpx
 from fastapi import FastAPI, HTTPException
 
 from app.config import settings
-
+from app.schemas import PaymentRequest
 app = FastAPI(title="Mini-UPI Switch")
 
 # The switch's "phone book": bank code → bank address
@@ -34,3 +35,53 @@ def health():
 def resolve(vpa: str):
     """Which bank does this VPA belong to? (useful for testing)"""
     return {"vpa": vpa, "bank_url": resolve_bank_url(vpa)}
+
+
+@app.post("/payments")
+def make_payment(data: PaymentRequest):
+    if data.payer_vpa == data.payee_vpa:
+        raise HTTPException(status_code=400, detail="Cannot pay yourself")
+
+    # 1. Work out which banks are involved
+    payer_bank = resolve_bank_url(data.payer_vpa)
+    payee_bank = resolve_bank_url(data.payee_vpa)
+
+    # 2. DEBIT the payer at their bank
+    debit = httpx.post(
+        f"{payer_bank}/internal/debit",
+        json={
+            "vpa": data.payer_vpa,
+            "counterparty_vpa": data.payee_vpa,
+            "amount_cents": data.amount_cents,
+        },
+        timeout=5,
+    )
+    if debit.status_code != 201:
+        # Pass the bank's error on (e.g. "Insufficient funds")
+        raise HTTPException(status_code=debit.status_code,
+                            detail=debit.json()["detail"])
+
+    # 3. CREDIT the payee at their bank
+
+    credit = httpx.post(
+        f"{payee_bank}/internal/credit",
+        json={
+            "vpa": data.payee_vpa,
+            "counterparty_vpa": data.payer_vpa,
+            "amount_cents": data.amount_cents,
+        },
+        timeout=5,
+    )
+
+    if credit.status_code != 201:
+        # ⚠️ PROBLEM: the payer was already debited, but the payee got nothing!
+        # We'll fix this properly in Step 21 (reversal). For now, just report it.
+        raise HTTPException(status_code=502, detail="Payee bank failed")
+
+    # 4. Done!
+    return {
+        "status": "SUCCESS",
+        "payer_vpa": data.payer_vpa,
+        "payee_vpa": data.payee_vpa,
+        "amount_cents": data.amount_cents,
+    }
