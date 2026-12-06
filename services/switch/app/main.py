@@ -160,3 +160,50 @@ def make_payment(
     payment.status = "SUCCESS"
     db.commit()
     return payment_result(payment)
+
+
+def bank_has(bank_url: str, reference: str, status: str) -> bool:
+    """Does this bank have a receipt with this reference and status?"""
+    receipts = httpx.get(
+        f"{bank_url}/internal/transactions/{reference}", timeout=5).json()
+    return any(r["status"] == status for r in receipts)
+
+
+@app.post("/reconcile")
+def reconcile(db: Session = Depends(get_db)):
+    """Find PENDING payments and settle them, based on what the banks actually did."""
+    pending = db.scalars(
+        select(models.Payment).where(models.Payment.status == "PENDING")
+    ).all()
+
+    results = []
+    for payment in pending:
+        payer_bank = resolve_bank_url(payment.payer_vpa)
+        payee_bank = resolve_bank_url(payment.payee_vpa)
+        key = payment.idempotency_key
+
+        debited = bank_has(payer_bank, key, "DEBITED")
+        credited = bank_has(payee_bank, key, "CREDITED")
+
+        if not debited:
+            payment.status = "FAILED"
+        elif credited:
+            payment.status = "SUCCESS"
+        else:
+            # Money left the payer but never arrived → refund ↩️
+            httpx.post(
+                f"{payer_bank}/internal/credit",
+                json={
+                    "vpa": payment.payer_vpa,
+                    "counterparty_vpa": payment.payee_vpa,
+                    "amount_cents": payment.amount_cents,
+                    "reference": f"{key}-refund",
+                },
+                timeout=5,
+            )
+            payment.status = "REVERSED"
+
+        db.commit()
+        results.append({"idempotency_key": key, "status": payment.status})
+
+    return {"reconciled": results}
