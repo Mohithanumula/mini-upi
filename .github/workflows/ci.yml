@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-bank:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: upi
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: mini_upi_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U upi"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    defaults:
+      run:
+        working-directory: services/bank
+
+    env:
+      DATABASE_URL: postgresql+psycopg://upi:ci_password@localhost:5432/mini_upi_test
+      TEST_DATABASE_URL: postgresql+psycopg://upi:ci_password@localhost:5432/mini_upi_test
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install -r requirements.txt
+      - run: pytest -v
+
+  build-images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t mini-upi-bank services/bank
+      - run: docker build -t mini-upi-switch services/switch
