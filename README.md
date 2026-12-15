@@ -1,5 +1,6 @@
 # Mini-UPI 💸
 
+![CI](https://github.com/Mohithanumula/mini-upi/actions/workflows/ci.yml/badge.svg)
 An AI-powered instant payments platform: microservices for a payment switch
 and simulated banks, with an LLM payment assistant and a RAG help centre.
 
