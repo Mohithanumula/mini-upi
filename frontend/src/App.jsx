@@ -27,9 +27,11 @@ export default function App() {
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
-    setError("");
     getAccount(vpa)
-      .then(setAccount)
+      .then((acc) => {
+        setAccount(acc);
+        setError("");
+      })
       .catch((e) => {
         setAccount(null);
         setError(e.message);
