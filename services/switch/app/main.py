@@ -5,6 +5,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from fastapi.middleware.cors import CORSMiddleware
 
 from app import models
 from app.config import settings
@@ -19,7 +20,12 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Mini-UPI Switch", lifespan=lifespan)
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # The switch's "phone book": bank code → bank address
 BANKS = {
