@@ -6,6 +6,13 @@ on:
   pull_request:
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install ruff
+      - run: ruff check services/
+
   test-bank:
     runs-on: ubuntu-latest
 

@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import models  # noqa: F401
+from app import models
 from app.config import settings
 from app.db import Base, engine, get_db
 from app.schemas import PaymentRequest
@@ -100,7 +100,7 @@ def make_payment(
         # The same key arrived at the exact same moment → the database blocked it
         db.rollback()
         raise HTTPException(
-            status_code=409, detail="Payment already in progress")
+            status_code=409, detail="Payment already in progress") from None
 
     debit_body = {
         "vpa": data.payer_vpa,
@@ -129,7 +129,8 @@ def make_payment(
     except httpx.RequestError:
         payment.status = "FAILED"
         db.commit()
-        raise HTTPException(status_code=503, detail="Payer bank unavailable")
+        raise HTTPException(
+            status_code=503, detail="Payer bank unavailable") from None
 
     if debit.status_code != 201:
         payment.status = "FAILED"

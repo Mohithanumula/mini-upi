@@ -1,12 +1,12 @@
 from contextlib import asynccontextmanager
-from app.config import settings
+
 from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
 
 from app import models
+from app.config import settings
 from app.db import Base, engine, get_db
-from app.schemas import AccountCreate, AccountOut, TransactionOut, TransferCreate
 from app.schemas import AccountCreate, AccountOut, MoneyMovement, TransactionOut, TransferCreate
 
 
@@ -138,7 +138,8 @@ def debit(data: MoneyMovement, db: Session = Depends(get_db)):
     if data.reference:
         done = db.scalar(
             select(models.Transaction).where(
-                models.Transaction.reference == data.reference,                models.Transaction.status == "DEBITED",
+                models.Transaction.reference == data.reference,
+                models.Transaction.status == "DEBITED",
             )
         )
         if done:
