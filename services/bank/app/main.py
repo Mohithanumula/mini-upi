@@ -1,9 +1,9 @@
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
-from fastapi.middleware.cors import CORSMiddleware
 
 from app import models
 from app.config import settings
