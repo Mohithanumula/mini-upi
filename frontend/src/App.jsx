@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getAccount, getTransactions, sendPayment } from "./api";
+import HelpChat from "./HelpChat";
 
 const USERS = ["mohith@bankA", "anumula@bankB"];
 
@@ -158,6 +159,7 @@ export default function App() {
             })}
           </ul>
         </section>
+        <HelpChat />
       </div>
     </div>
   );

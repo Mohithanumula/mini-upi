@@ -45,3 +45,19 @@ export async function sendPayment(payerVpa, payeeVpa, amountCents) {
   }
   return data;
 }
+
+// Ask the AI help centre a question
+const AI_URL = "http://localhost:8003";
+
+export async function askHelp(question) {
+  const res = await fetch(`${AI_URL}/ask`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(typeof data.detail === "string" ? data.detail : "Please ask a longer question");
+  }
+  return data; // { answer, sources }
+}
