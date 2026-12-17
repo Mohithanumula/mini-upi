@@ -6,7 +6,7 @@ set -euo pipefail
 
 source .env
 
-DATABASES=("bank_a" "bank_b" "switch")
+DATABASES=("bank_a" "bank_b" "switch" "ai")
 
 for db in "${DATABASES[@]}"; do
   exists=$(docker compose exec -T db psql -U "$POSTGRES_USER" -d postgres -tAc \
