@@ -53,6 +53,19 @@ services:
       bank-b:
         condition: service_started
 
+  ai:
+    build: ./services/ai
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/ai
+      OLLAMA_URL: http://host.docker.internal:11434
+    volumes:
+      - ./docs/help:/app/docs/help:ro
+    ports:
+      - "8003:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   mini-upi-data:
     external: true

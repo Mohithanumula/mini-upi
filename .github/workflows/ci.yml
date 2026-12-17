@@ -53,6 +53,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker build -t mini-upi-bank services/bank
       - run: docker build -t mini-upi-switch services/switch
+      - run: docker build -t mini-upi-ai services/ai
   
   frontend:
     runs-on: ubuntu-latest
