@@ -26,6 +26,7 @@ def chat(system: str, user: str) -> str:
                 {"role": "user", "content": user},
             ],
             "stream": False,
+            "options": {"temperature": 0},
         },
         timeout=120,
     )

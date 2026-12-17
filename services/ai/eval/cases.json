@@ -1,0 +1,26 @@
+[
+  {"question": "I sent money but my friend never got it. Did I lose it?",
+   "sources": ["refunds.md", "failed-payments.md"], "must_include": ["refund", "return", "back"]},
+  {"question": "Can I get charged twice if I press send two times?",
+   "sources": ["double-payments.md"], "must_include": ["once"]},
+  {"question": "Why does my payment say insufficient funds?",
+   "sources": ["failed-payments.md"], "must_include": ["balance"]},
+  {"question": "What does REVERSED mean on my payment?",
+   "sources": ["failed-payments.md", "refunds.md"], "must_include": ["return", "refund", "back"]},
+  {"question": "Can I send money to my own account?",
+   "sources": ["payments.md"], "must_include": ["cannot", "can't", "not"]},
+  {"question": "What should a payment ID look like?",
+   "sources": ["payments.md", "failed-payments.md"], "must_include": ["@bank"]},
+  {"question": "Can my balance ever go negative?",
+   "sources": ["accounts.md"], "must_include": ["never", "cannot", "can't", "not"]},
+  {"question": "Is this real money?",
+   "sources": ["payments.md"], "must_include": ["demo", "not real"]},
+  {"question": "My payment is stuck on PENDING. What happens now?",
+   "sources": ["refunds.md", "failed-payments.md"], "must_include": ["reconcil", "complet", "refund"]},
+  {"question": "Can Bank A open an account for a bankB ID?",
+   "sources": ["accounts.md"], "must_include": ["only", "own", "cannot", "not"]},
+
+  {"question": "What is the weather in Dublin today?", "should_refuse": true},
+  {"question": "Who won the football match last night?", "should_refuse": true},
+  {"question": "How do I apply for a mortgage?", "should_refuse": true}
+]
