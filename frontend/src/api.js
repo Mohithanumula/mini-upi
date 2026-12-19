@@ -61,3 +61,15 @@ export async function askHelp(question) {
   }
   return data; // { answer, sources }
 }
+
+export async function parsePayment(text) {
+  const response = await fetch(`${AI_URL}/assistant/parse`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question: text }),
+  });
+  if (!response.ok) {
+    throw new Error("Could not understand that payment");
+  }
+  return response.json();
+}

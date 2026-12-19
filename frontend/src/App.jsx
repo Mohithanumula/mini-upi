@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getAccount, getTransactions, sendPayment } from "./api";
 import HelpChat from "./HelpChat";
+import PayByText from "./PayByText";
 
 const USERS = ["mohith@bankA", "anumula@bankB"];
 
@@ -133,6 +134,7 @@ export default function App() {
             </p>
           )}
         </form>
+        <PayByText payerVpa={vpa} onSent={() => setRefresh((r) => r + 1)} />
 
         {/* 🆕 Recent activity */}
         <section className="rounded-2xl bg-white p-5 shadow">
