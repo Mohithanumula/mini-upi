@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: switch
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: switch
+  template:
+    metadata:
+      labels:
+        app: switch
+    spec:
+      containers:
+        - name: switch
+          image: mini-upi-switch:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DATABASE_URL
+              value: postgresql+psycopg://upi:upi_dev_password@db:5432/switch
+            - name: BANK_A_URL
+              value: http://bank-a:8000
+            - name: BANK_B_URL
+              value: http://bank-b:8000
+          ports:
+            - containerPort: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: switch
+spec:
+  selector:
+    app: switch
+  ports:
+    - port: 8000
+      targetPort: 8000

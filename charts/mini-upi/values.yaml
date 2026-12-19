@@ -1,0 +1,20 @@
+services:
+  bank-a:
+    image: mini-upi-bank:latest
+    port: 8000
+    env:
+      BANK_CODE: bankA
+      DATABASE_URL: postgresql+psycopg://upi:upi_dev_password@db:5432/bank_a
+  bank-b:
+    image: mini-upi-bank:latest
+    port: 8000
+    env:
+      BANK_CODE: bankB
+      DATABASE_URL: postgresql+psycopg://upi:upi_dev_password@db:5432/bank_b
+  switch:
+    image: mini-upi-switch:latest
+    port: 8000
+    env:
+      DATABASE_URL: postgresql+psycopg://upi:upi_dev_password@db:5432/switch
+      BANK_A_URL: http://bank-a:8000
+      BANK_B_URL: http://bank-b:8000
