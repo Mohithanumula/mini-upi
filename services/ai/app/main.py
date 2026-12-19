@@ -1,13 +1,15 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI
+import httpx
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
 from app import llm, models
+from app.assistant import PaymentIntent, parse_payment
 from app.config import settings
 from app.db import Base, engine, get_db
 
@@ -84,3 +86,15 @@ def ask(q: Question, db: Session = Depends(get_db)):
     answer = llm.chat(
         SYSTEM_PROMPT, f"Help articles:\n{context}\n\nQuestion: {q.question}")
     return {"answer": answer, "sources": sorted({c.source for c in chunks})}
+
+
+@app.post("/assistant/parse", response_model=PaymentIntent)
+def assistant_parse(question: Question):
+    try:
+        return parse_payment(question.question)
+    except ValidationError:
+        raise HTTPException(
+            status_code=422, detail="Could not understand that payment") from None
+    except httpx.HTTPError:
+        raise HTTPException(
+            status_code=503, detail="AI service unavailable") from None
