@@ -1,9 +1,10 @@
-// Where each backend service lives
+// Each backend is reached through Vite's proxy, so the same address works on any device
 const BANKS = {
-  bankA: "http://localhost:8000",
-  bankB: "http://localhost:8002",
+  bankA: "/bank-a",
+  bankB: "/bank-b",
 };
-const SWITCH_URL = "http://localhost:8001";
+const SWITCH_URL = "/switch";
+const AI_URL = "/ai";
 
 // "mohith@bankA" -> Bank A's address
 function bankUrl(vpa) {
@@ -47,8 +48,6 @@ export async function sendPayment(payerVpa, payeeVpa, amountCents) {
 }
 
 // Ask the AI help centre a question
-const AI_URL = "http://localhost:8003";
-
 export async function askHelp(question) {
   const res = await fetch(`${AI_URL}/ask`, {
     method: "POST",
@@ -62,14 +61,15 @@ export async function askHelp(question) {
   return data; // { answer, sources }
 }
 
+// Turn a sentence into a payment preview
 export async function parsePayment(text) {
-  const response = await fetch(`${AI_URL}/assistant/parse`, {
+  const res = await fetch(`${AI_URL}/assistant/parse`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ question: text }),
   });
-  if (!response.ok) {
+  if (!res.ok) {
     throw new Error("Could not understand that payment");
   }
-  return response.json();
+  return res.json();
 }
